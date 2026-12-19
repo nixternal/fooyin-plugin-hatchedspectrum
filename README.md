@@ -19,6 +19,17 @@ The nearest-bin mapping is what produces foobar's wide, flat steps at the bass e
 With a 4096-point FFT at 48 kHz, one bin is 11.7 Hz wide, so the lowest bins each
 cover 8–10 dot columns.
 
+## Installing
+
+1. Download the `.fyplugin` file from the
+   [latest release](https://github.com/nixternal/fooyin-plugin-hatchedspectrum/releases/latest).
+2. In fooyin, open **Settings → Plugins** and install the file.
+3. Restart fooyin.
+
+Each release is built for one fooyin version, which is listed in its release notes.
+Version 0.1.1 is for fooyin 0.16.2 on 64-bit x86 Linux with Qt 6.4 or newer, and it works
+with the Flatpak. For anything else, [build it yourself](#building).
+
 ## Using it
 
 After the plugin is installed, add **Hatched Spectrum** to your layout. It's under
@@ -112,7 +123,7 @@ The fooyin SDK's `qt6.4` label is fine here, because newer Qt 6 releases can use
 built against 6.4. After a fooyin or runtime update, get the matching SDKs and delete
 `build/` before rebuilding.
 
-## Installing
+### Installing your own build
 
 Either:
 
