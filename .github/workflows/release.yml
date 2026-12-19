@@ -1,0 +1,98 @@
+# Builds the plugin on Ubuntu 24.04 (Qt 6.4), so it loads on Qt 6.4 and newer.
+# Pushing a tag such as v0.1.1 also creates a draft release with the .fyplugin.
+# "Run workflow" on a branch only builds, and keeps the files as an artifact.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  FOOYIN_VERSION: "0.16.2"
+  FOOYIN_SDK: fooyin-sdk-0.16.2-linux-x64-qt6.4.tar.xz
+  FOOYIN_SDK_SHA256: d0ee1dd9a1cb719e78252222301081672060e401cad8e0b3547e6d12140bd4d4
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check versions match
+        run: |
+          cmake_version=$(sed -nE 's/^ *VERSION ([0-9.]+)$/\1/p' CMakeLists.txt)
+          json_version=$(jq -r .Version src/hatchedspectrum.json.in)
+          echo "CMakeLists.txt: $cmake_version, hatchedspectrum.json.in: $json_version"
+          test -n "$cmake_version"
+          test "$cmake_version" = "$json_version"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$GITHUB_REF_NAME" = "v$cmake_version"
+          fi
+
+      - name: Install build tools and Qt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qt6-base-dev libgl-dev libopengl-dev
+
+      - name: Download the fooyin SDK
+        run: |
+          curl -fsSLO --retry 3 "https://github.com/fooyin/fooyin/releases/download/v$FOOYIN_VERSION/$FOOYIN_SDK"
+          echo "$FOOYIN_SDK_SHA256  $FOOYIN_SDK" | sha256sum --check
+          mkdir fooyin-sdk
+          tar -xJf "$FOOYIN_SDK" -C fooyin-sdk --strip-components=1
+
+      - name: Build and package
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_PREFIX_PATH="$PWD/fooyin-sdk" \
+                -DHATCHED_BUILD_RENDER_TEST=ON
+          cmake --build build --target all package_plugin
+
+      - name: Run the render test
+        run: QT_QPA_PLATFORM=offscreen build/hatched_render_test build/render.png 922 113
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hatchedspectrum
+          path: |
+            build/*.fyplugin
+            build/render.png
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: hatchedspectrum
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<EOF
+          Built for **fooyin $FOOYIN_VERSION** on 64-bit x86 Linux, with Qt 6.4 or newer.
+
+          Download the \`.fyplugin\` file, install it from **Settings → Plugins** in fooyin, then restart fooyin.
+          EOF
+          gh release create "$GITHUB_REF_NAME" ./*.fyplugin \
+            --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "Hatched Spectrum ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md --generate-notes
