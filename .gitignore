@@ -9,4 +9,5 @@
 # Editor / tooling
 /.cache/
 /compile_commands.json
+CLAUDE.md
 CMakeLists.txt.user*
