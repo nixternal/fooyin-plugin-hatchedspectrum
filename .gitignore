@@ -1,0 +1,12 @@
+# Build output
+/build*/
+*.fyplugin
+
+# Unpacked fooyin SDK (see README)
+/fooyin-sdk*/
+/fooyin-sdk*.tar.xz
+
+# Editor / tooling
+/.cache/
+/compile_commands.json
+CMakeLists.txt.user*
